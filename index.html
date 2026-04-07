@@ -1,0 +1,1888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EO Orientation — GoodParty Serve</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', system-ui, sans-serif; }
+
+    /* Screen transitions */
+    .screen { display: none; opacity: 0; transform: translateX(40px); }
+    .screen.active { display: block; animation: slideIn 0.3s ease forwards; }
+    .screen.exiting { display: block; animation: slideOut 0.3s ease forwards; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes slideOut { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(-40px); } }
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .screen.active, .screen.exiting { animation: none; }
+      .screen.active { opacity: 1; transform: translateX(0); }
+      * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    /* Fade in for insight text */
+    .fade-in { animation: fadeIn 0.5s ease forwards; opacity: 0; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Progress bar */
+    .progress-fill { transition: width 0.4s ease; }
+
+    /* Collapsible sections */
+    .collapsible-content { max-height: 0; overflow: hidden; transition: max-height 0.3s ease; }
+    .collapsible-content.open { max-height: 4000px; }
+
+    /* Option buttons */
+    .option-btn { transition: all 0.2s ease; }
+    .option-btn:hover:not(:disabled) { border-color: #2563EB; background: #F0F7FF; }
+    .option-btn:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+    .option-btn.correct { border-color: #30A541 !important; background: #F0FDF4 !important; color: #1E1F20; }
+    .option-btn.incorrect { border-color: #F97316 !important; background: #FFF7ED !important; color: #1E1F20; }
+    .option-btn:disabled { opacity: 0.6; cursor: default; }
+    .option-btn:disabled:not(.correct):not(.incorrect) { opacity: 0.4; }
+
+    /* Checkmark animation */
+    .checkmark-circle { animation: scaleIn 0.3s ease forwards; }
+    @keyframes scaleIn { from { transform: scale(0); } to { transform: scale(1); } }
+
+    /* Sidebar */
+    .sidebar { transition: transform 0.3s ease; }
+    .sidebar.closed { transform: translateX(-100%); }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #D1D8DF; border-radius: 3px; }
+
+    /* Scenario card hover */
+    .scenario-card { transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+    .scenario-card:hover { box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1); }
+
+    /* Sentiment cards */
+    .sentiment-card { transition: all 0.2s ease; cursor: pointer; }
+    .sentiment-card:hover { transform: translateY(-2px); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+    .sentiment-card:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
+
+    /* Stage dots for paginated scenarios */
+    .stage-dot { width: 8px; height: 8px; border-radius: 50%; background: #D1D8DF; transition: all 0.3s ease; }
+    .stage-dot.active { background: #2563EB; width: 24px; border-radius: 4px; }
+    .stage-dot.completed { background: #30A541; }
+
+    /* Flashcard */
+    .flashcard-container { perspective: 1000px; }
+    .flashcard-inner { position: relative; width: 100%; transition: transform 0.5s ease; transform-style: preserve-3d; }
+    .flashcard-inner.flipped { transform: rotateY(180deg); }
+    .flashcard-front, .flashcard-back { backface-visibility: hidden; position: absolute; top: 0; left: 0; width: 100%; }
+    .flashcard-back { transform: rotateY(180deg); }
+
+    /* Dashboard card hover */
+    .dash-card { transition: box-shadow 0.2s ease; }
+    .dash-card:hover { box-shadow: 0 4px 12px -2px rgba(0,0,0,0.08); }
+  </style>
+</head>
+<body class="bg-white text-[#1E1F20]">
+
+<!-- Mobile Header -->
+<div id="mobileHeader" class="lg:hidden fixed top-0 left-0 right-0 z-20 bg-white border-b border-[#E0E6EC] px-4 py-3 flex items-center justify-between">
+  <button id="hamburgerBtn" class="p-2 -ml-2 rounded-lg hover:bg-[#F7FAFB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]" aria-label="Open navigation">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1E1F20" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+  </button>
+  <div class="flex items-center gap-2">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+      <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" stroke="#DC1438" stroke-width="1.8" fill="none"/>
+      <path d="M12 7l1.12 2.27 2.5.36-1.81 1.77.43 2.5L12 12.77 9.76 13.9l.43-2.5-1.81-1.77 2.5-.36L12 7z" fill="#2563EB"/>
+    </svg>
+    <span id="mobileHeaderLabel" class="text-sm font-medium">Dashboard</span>
+  </div>
+  <div class="w-10"></div>
+</div>
+
+<!-- Mobile Overlay -->
+<div id="sidebarOverlay" class="lg:hidden fixed inset-0 bg-black/30 z-30 hidden" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="sidebar closed lg:translate-x-0 fixed left-0 top-0 bottom-0 w-64 bg-[#FAFAFA] border-r border-[#E0E6EC] z-40 flex flex-col">
+  <div class="p-6 pb-4">
+    <div class="flex items-center gap-2 mb-6">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" stroke="#DC1438" stroke-width="1.8" fill="none"/>
+        <path d="M12 7l1.12 2.27 2.5.36-1.81 1.77.43 2.5L12 12.77 9.76 13.9l.43-2.5-1.81-1.77 2.5-.36L12 7z" fill="#2563EB"/>
+      </svg>
+      <span class="font-semibold text-[#1E1F20]">GoodParty</span>
+    </div>
+    <div class="bg-white rounded-xl border border-[#E0E6EC] p-3 mb-6">
+      <div class="text-xs text-[#70757A] mb-1">City Council Member</div>
+      <div class="text-sm font-medium text-[#1E1F20]">Oakridge, District 4</div>
+    </div>
+  </div>
+  <nav class="flex-1 px-3">
+    <a href="#" id="navDashboard" onclick="navigateTo('dashboard'); closeSidebar(); return false;" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-white text-[#2563EB] font-medium shadow-sm mb-1">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </a>
+    <a href="#" id="navOrientation" onclick="navigateTo('orientation'); closeSidebar(); return false;" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#70757A] hover:bg-white hover:text-[#1E1F20] mb-1">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6.25278V19.2528M12 6.25278C10.8321 5.47686 9.24649 5 7.5 5C5.75351 5 4.16789 5.47686 3 6.25278V19.2528C4.16789 18.4769 5.75351 18 7.5 18C9.24649 18 10.8321 18.4769 12 19.2528M12 6.25278C13.1679 5.47686 14.7535 5 16.5 5C18.2465 5 19.8321 5.47686 21 6.25278V19.2528C19.8321 18.4769 18.2465 18 16.5 18C14.7535 18 13.1679 18.4769 12 19.2528"/></svg>
+      Orientation
+      <span id="navOrientationBadge" class="ml-auto bg-[#2563EB] text-white text-[10px] font-medium px-2 py-0.5 rounded-full">New</span>
+    </a>
+    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#70757A] hover:bg-white hover:text-[#1E1F20] mb-1">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      Constituents
+    </a>
+    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#70757A] hover:bg-white hover:text-[#1E1F20]">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      Outreach
+    </a>
+  </nav>
+  <div class="p-4 border-t border-[#E0E6EC]">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-[#2563EB] flex items-center justify-center text-white text-sm font-medium">DJ</div>
+      <div>
+        <div class="text-sm font-medium text-[#1E1F20]">Darnell Jackson</div>
+        <div class="text-xs text-[#879099]">Council Member</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- Main Content Area -->
+<div class="lg:ml-64">
+  <!-- Progress Bar (sticky) - hidden on dashboard -->
+  <div id="progressBar" class="fixed top-0 left-0 lg:left-64 right-0 z-10 bg-white border-b border-[#E0E6EC] px-4 lg:px-8 py-3 mt-[52px] lg:mt-0">
+    <div class="flex items-center justify-between mb-2">
+      <span id="progressLabel" class="text-sm font-medium text-[#70757A]">Getting started</span>
+      <span id="progressPercent" class="text-sm font-medium text-[#2563EB]">0%</span>
+    </div>
+    <div class="w-full h-1.5 bg-[#EEF3F6] rounded-full overflow-hidden">
+      <div id="progressFill" class="progress-fill h-full bg-[#2563EB] rounded-full" style="width: 0%"></div>
+    </div>
+  </div>
+
+  <!-- Content container -->
+  <div id="contentContainer" class="pt-[110px] lg:pt-[68px] pb-12 px-4 lg:px-8 max-w-5xl mx-auto">
+
+    <!-- SCREEN 0: Dashboard -->
+    <div id="screen0" class="screen active">
+      <div class="flex flex-col lg:flex-row gap-8">
+        <!-- Left / Main -->
+        <div class="flex-1 min-w-0">
+          <!-- Welcome Hero -->
+          <div class="bg-gradient-to-br from-[#EFF6FF] to-[#F0FDF4] border border-[#BFDBFE] rounded-2xl p-6 lg:p-8 mb-6">
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-12 h-12 rounded-full bg-[#2563EB] flex items-center justify-center text-white text-lg font-semibold">DJ</div>
+              <div>
+                <h1 class="text-xl lg:text-2xl font-bold text-[#1E1F20]">Welcome to Serve, Council Member Jackson</h1>
+                <p class="text-sm text-[#70757A]">Oakridge, District 4</p>
+              </div>
+            </div>
+            <p class="text-[15px] text-[#70757A] leading-relaxed">Your personal governance assistant is ready. Start with your orientation to build confidence before your first meeting.</p>
+          </div>
+
+          <!-- Orientation Card (recommended) -->
+          <div id="dashOrientationCard" class="dash-card bg-white border-2 border-[#2563EB] rounded-2xl p-6 mb-6">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="text-xs font-semibold text-[#2563EB] bg-[#EFF6FF] px-2.5 py-1 rounded-full">Recommended</span>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M12 6.25278V19.2528M12 6.25278C10.8321 5.47686 9.24649 5 7.5 5C5.75351 5 4.16789 5.47686 3 6.25278V19.2528C4.16789 18.4769 5.75351 18 7.5 18C9.24649 18 10.8321 18.4769 12 19.2528M12 6.25278C13.1679 5.47686 14.7535 5 16.5 5C18.2465 5 19.8321 5.47686 21 6.25278V19.2528C19.8321 18.4769 18.2465 18 16.5 18C14.7535 18 13.1679 18.4769 12 19.2528"/></svg>
+              </div>
+              <div class="flex-1">
+                <h3 class="font-semibold text-[#1E1F20] text-lg mb-1">Governance Orientation</h3>
+                <p class="text-sm text-[#70757A] mb-1">Walk through real council scenarios and build your personalized governance reference. About 20 minutes.</p>
+                <div id="dashOrientationProgress" class="mb-4"></div>
+                <button id="dashOrientationBtn" onclick="navigateTo('orientation')" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+                  Start your orientation &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick actions row -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="dash-card bg-white border border-[#D1D8DF] rounded-2xl p-5">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-[#F0FDF4] flex items-center justify-center">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </div>
+                <h3 class="font-semibold text-[#1E1F20]">Your constituents</h3>
+              </div>
+              <p class="text-sm text-[#70757A] mb-3">18,000 people in District 4. Learn who they are and what they care about.</p>
+              <span class="text-xs text-[#879099]">Coming soon</span>
+            </div>
+            <div class="dash-card bg-white border border-[#D1D8DF] rounded-2xl p-5">
+              <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-[#FEF3C7] flex items-center justify-center">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                </div>
+                <h3 class="font-semibold text-[#1E1F20]">Ask your community</h3>
+              </div>
+              <p class="text-sm text-[#70757A] mb-3">Send a representative poll to find out what your district actually thinks.</p>
+              <span class="text-xs text-[#879099]">Coming soon</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right sidebar -->
+        <div class="lg:w-[320px] flex-shrink-0 space-y-6">
+          <!-- Next meeting -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl p-5">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-3">Your next meeting</h3>
+            <div class="flex items-center gap-3 mb-3">
+              <div class="w-10 h-10 rounded-xl bg-[#FFF7ED] flex items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <div>
+                <div class="font-semibold text-[#1E1F20]">Tuesday, March 28</div>
+                <div class="text-sm text-[#70757A]">5:00 PM, City Hall</div>
+              </div>
+            </div>
+            <div class="inline-flex items-center gap-2 bg-[#FFF7ED] border border-[#FDBA74] rounded-full px-3 py-1">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span class="text-xs font-medium text-[#9A3412]">9 days away</span>
+            </div>
+          </div>
+
+          <!-- First-week checklist -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl p-5">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">First-week checklist</h3>
+            <div class="space-y-3" id="dashChecklist">
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="checkbox" class="mt-1 w-4 h-4 rounded border-[#D1D8DF] text-[#2563EB] focus:ring-[#2563EB]" onchange="updateChecklist()">
+                <div>
+                  <div class="text-sm font-medium text-[#1E1F20] group-hover:text-[#2563EB]">Review your first agenda packet</div>
+                  <div class="text-xs text-[#879099]">The clerk emails it Wednesday before each meeting</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="checkbox" class="mt-1 w-4 h-4 rounded border-[#D1D8DF] text-[#2563EB] focus:ring-[#2563EB]" onchange="updateChecklist()">
+                <div>
+                  <div class="text-sm font-medium text-[#1E1F20] group-hover:text-[#2563EB]">Introduce yourself to the city manager</div>
+                  <div class="text-xs text-[#879099]">They handle day-to-day operations for the council</div>
+                </div>
+              </label>
+              <label class="flex items-start gap-3 cursor-pointer group">
+                <input type="checkbox" class="mt-1 w-4 h-4 rounded border-[#D1D8DF] text-[#2563EB] focus:ring-[#2563EB]" onchange="updateChecklist()">
+                <div>
+                  <div class="text-sm font-medium text-[#1E1F20] group-hover:text-[#2563EB]">Ask your community a question</div>
+                  <div class="text-xs text-[#879099]">Use Serve to send your first representative poll</div>
+                </div>
+              </label>
+            </div>
+            <div id="checklistProgress" class="mt-4 text-xs text-[#879099]">0 of 3 complete</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 1: Welcome + Personalization -->
+    <div id="screen1" class="screen">
+      <div class="flex flex-col lg:flex-row gap-8 lg:gap-12">
+        <!-- Left -->
+        <div class="flex-1 min-w-0">
+          <div class="inline-flex items-center gap-2 bg-[#FFF7ED] border border-[#FDBA74] rounded-full px-4 py-1.5 mb-6">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="text-sm font-medium text-[#9A3412]">Your first meeting is in 9 days</span>
+          </div>
+          <h1 class="text-[28px] lg:text-[32px] font-bold text-[#1E1F20] leading-tight mb-4">Welcome to your council seat, Darnell</h1>
+          <p class="text-[16px] lg:text-[18px] text-[#70757A] leading-relaxed mb-6">We built this to make your first 90 days feel less like guessing and more like governing. In about 20 minutes, you'll have a personalized governance reference you can use in every meeting.</p>
+          <div class="flex items-center gap-2 text-sm text-[#879099] mb-8">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            Built from interviews with 200+ first-term officials
+          </div>
+
+          <div class="mb-8">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">What you'll walk away with</h3>
+            <div class="space-y-3">
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#F0FDF4] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <span class="text-[15px] text-[#1E1F20]">A personalized governance reference for your city</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#F0FDF4] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <span class="text-[15px] text-[#1E1F20]">Safety-net phrases for when you're not sure what to say</span>
+              </div>
+              <div class="flex items-start gap-3">
+                <div class="w-6 h-6 rounded-full bg-[#F0FDF4] flex items-center justify-center flex-shrink-0 mt-0.5">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                </div>
+                <span class="text-[15px] text-[#1E1F20]">Your first 90 days, week by week</span>
+              </div>
+            </div>
+          </div>
+
+          <button onclick="goToScreen(2)" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-6 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+            Let's get started &rarr;
+          </button>
+        </div>
+
+        <!-- Right: Profile Card - aligned to headline with lg:mt-[52px] to skip the urgency badge -->
+        <div class="lg:w-[380px] flex-shrink-0 lg:mt-[52px]">
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl p-6 shadow-sm lg:sticky lg:top-[84px]">
+            <div class="flex items-center gap-4 mb-6">
+              <div class="w-12 h-12 rounded-full bg-[#2563EB] flex items-center justify-center text-white text-lg font-semibold">DJ</div>
+              <div>
+                <div class="font-semibold text-[#1E1F20]">Darnell Jackson</div>
+                <div class="text-sm text-[#70757A]">Oakridge, District 4</div>
+              </div>
+            </div>
+            <div class="space-y-0" id="profileRows">
+              <!-- Rows will be animated in -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: Scenario Hub -->
+    <div id="screen2" class="screen">
+      <div class="max-w-2xl mx-auto">
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-2">Your orientation scenarios</h1>
+        <p class="text-[#70757A] mb-8">Walk through three real situations you'll face in your first weeks. Each one takes a few minutes.</p>
+
+        <div id="scenarioProgress" class="flex items-center gap-3 mb-8">
+          <div class="flex-1 h-1.5 bg-[#EEF3F6] rounded-full overflow-hidden">
+            <div id="scenarioFill" class="h-full bg-[#30A541] rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <span id="scenarioCount" class="text-sm font-medium text-[#70757A]">0 of 3 completed</span>
+        </div>
+
+        <div class="space-y-4">
+          <!-- Scenario 1 -->
+          <div class="scenario-card bg-white border border-[#D1D8DF] rounded-2xl p-6">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/><rect x="9" y="11" width="2" height="2"/><rect x="9" y="15" width="2" height="2"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <h3 class="font-semibold text-[#1E1F20]">Your first council meeting</h3>
+                  <span id="scenario1Badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[#EEF3F6] text-[#70757A]">~7 min</span>
+                </div>
+                <p class="text-sm text-[#70757A] mb-4">Learn how a meeting flows from call to order to adjournment.</p>
+                <button onclick="s1Stage=0; goToScreen(3)" id="scenario1Btn" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+                  Start scenario &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scenario 2 -->
+          <div class="scenario-card bg-white border border-[#D1D8DF] rounded-2xl p-6">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-[#FEF3C7] flex items-center justify-center flex-shrink-0">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5"><path d="M9 12l2 2 4-4"/><path d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <h3 class="font-semibold text-[#1E1F20]">Motions and voting</h3>
+                  <span id="scenario2Badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[#EEF3F6] text-[#70757A]">~5 min</span>
+                </div>
+                <p class="text-sm text-[#70757A] mb-4">Practice the motion-second-discuss-vote cycle.</p>
+                <button onclick="s2Stage=0; goToScreen(4)" id="scenario2Btn" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+                  Start scenario &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Scenario 3 -->
+          <div class="scenario-card bg-white border border-[#D1D8DF] rounded-2xl p-6">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-[#F0FDF4] flex items-center justify-center flex-shrink-0">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-1">
+                  <h3 class="font-semibold text-[#1E1F20]">Reading an agenda packet</h3>
+                  <span id="scenario3Badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[#EEF3F6] text-[#70757A]">~3 min</span>
+                </div>
+                <p class="text-sm text-[#70757A] mb-4">Make sense of the 47-page PDF before the meeting.</p>
+                <button onclick="s3Stage=0; goToScreen(5)" id="scenario3Btn" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+                  Start scenario &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <p class="text-center text-sm text-[#879099] mt-8">Completely private. No grades, no scores. You can skip ahead or come back anytime.</p>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: Scenario 1 — Your First Council Meeting (paginated) -->
+    <div id="screen3" class="screen">
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        <!-- Left: Council Chamber -->
+        <div class="lg:w-[420px] flex-shrink-0">
+          <div class="bg-[#F7FAFB] border border-[#E0E6EC] rounded-2xl p-5 lg:sticky lg:top-[84px]">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">Council Chamber</h3>
+            <!-- SVG Council Table -->
+            <div class="relative" style="padding-bottom: 85%;">
+              <svg viewBox="0 0 360 300" class="absolute inset-0 w-full h-full">
+                <ellipse cx="180" cy="150" rx="130" ry="80" fill="#EEF3F6" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="180" y="155" text-anchor="middle" fill="#879099" font-size="11" font-family="Inter">Council Table</text>
+                <circle cx="180" cy="55" r="20" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="180" y="52" text-anchor="middle" fill="#1E1F20" font-size="9" font-weight="600" font-family="Inter">Chair</text>
+                <text x="180" y="63" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Thompson</text>
+                <circle cx="270" cy="85" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="270" y="82" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">Clerk</text>
+                <text x="270" y="92" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Rivera</text>
+                <circle cx="300" cy="150" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="300" y="147" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="300" y="157" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Davis</text>
+                <text x="335" y="150" fill="#879099" font-size="7" font-family="Inter">Veteran</text>
+                <circle cx="260" cy="220" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="260" y="217" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="260" y="227" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Ortiz</text>
+                <text x="293" y="225" fill="#879099" font-size="7" font-family="Inter">Outspoken</text>
+                <circle cx="180" cy="245" r="22" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+                <circle cx="180" cy="245" r="4" fill="#2563EB"/>
+                <text x="180" y="242" text-anchor="middle" fill="#2563EB" font-size="10" font-weight="600" font-family="Inter">You</text>
+                <text x="180" y="253" text-anchor="middle" fill="#2563EB" font-size="7" font-family="Inter">New member</text>
+                <circle cx="100" cy="220" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="100" y="217" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="100" y="227" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Park</text>
+                <text x="67" y="225" fill="#879099" font-size="7" font-family="Inter" text-anchor="end">2nd term</text>
+                <circle cx="60" cy="150" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="60" y="147" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="60" y="157" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Lee</text>
+                <text x="28" y="150" fill="#879099" font-size="7" font-family="Inter" text-anchor="end">Quiet</text>
+                <rect x="80" y="278" width="200" height="16" rx="4" fill="#F7FAFB" stroke="#E0E6EC" stroke-width="1"/>
+                <text x="180" y="290" text-anchor="middle" fill="#879099" font-size="8" font-family="Inter">Public seating (~12 residents)</text>
+              </svg>
+            </div>
+            <div class="flex items-center gap-4 mt-3 justify-center">
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></div>
+                <span class="text-xs text-[#70757A]">Your seat</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="w-2.5 h-2.5 rounded-full bg-[#F97316]"></div>
+                <span class="text-xs text-[#70757A]">Speaking</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Narrative -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="goToScreen(2)" class="text-sm text-[#70757A] hover:text-[#1E1F20] flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-2 py-1 min-h-[44px]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Back to scenarios
+            </button>
+            <div id="s1StageLabel" class="text-xs font-semibold text-[#2563EB] uppercase tracking-wider bg-[#EFF6FF] px-3 py-1 rounded-full">Call to Order</div>
+          </div>
+
+          <!-- Stage dots -->
+          <div class="flex items-center gap-2 mb-6" id="s1Dots"></div>
+
+          <div id="s1Content" class="space-y-6">
+            <!-- Content injected by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 4: Scenario 2 — Motions and Voting (paginated) -->
+    <div id="screen4" class="screen">
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        <!-- Left: Council Chamber (same) -->
+        <div class="lg:w-[420px] flex-shrink-0">
+          <div class="bg-[#F7FAFB] border border-[#E0E6EC] rounded-2xl p-5 lg:sticky lg:top-[84px]">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">Council Chamber</h3>
+            <div class="relative" style="padding-bottom: 85%;">
+              <svg viewBox="0 0 360 300" class="absolute inset-0 w-full h-full">
+                <ellipse cx="180" cy="150" rx="130" ry="80" fill="#EEF3F6" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="180" y="155" text-anchor="middle" fill="#879099" font-size="11" font-family="Inter">Council Table</text>
+                <circle cx="180" cy="55" r="20" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="180" y="52" text-anchor="middle" fill="#1E1F20" font-size="9" font-weight="600" font-family="Inter">Chair</text>
+                <text x="180" y="63" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Thompson</text>
+                <circle cx="270" cy="85" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="270" y="82" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">Clerk</text>
+                <text x="270" y="92" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Rivera</text>
+                <circle cx="300" cy="150" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="300" y="147" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="300" y="157" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Davis</text>
+                <circle cx="260" cy="220" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="260" y="217" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="260" y="227" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Ortiz</text>
+                <circle cx="180" cy="245" r="22" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+                <circle cx="180" cy="245" r="4" fill="#2563EB"/>
+                <text x="180" y="242" text-anchor="middle" fill="#2563EB" font-size="10" font-weight="600" font-family="Inter">You</text>
+                <text x="180" y="253" text-anchor="middle" fill="#2563EB" font-size="7" font-family="Inter">New member</text>
+                <circle cx="100" cy="220" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="100" y="217" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="100" y="227" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Park</text>
+                <circle cx="60" cy="150" r="18" fill="white" stroke="#D1D8DF" stroke-width="1.5"/>
+                <text x="60" y="147" text-anchor="middle" fill="#1E1F20" font-size="8" font-weight="500" font-family="Inter">CM</text>
+                <text x="60" y="157" text-anchor="middle" fill="#70757A" font-size="8" font-family="Inter">Lee</text>
+                <rect x="80" y="278" width="200" height="16" rx="4" fill="#F7FAFB" stroke="#E0E6EC" stroke-width="1"/>
+                <text x="180" y="290" text-anchor="middle" fill="#879099" font-size="8" font-family="Inter">Public seating</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Narrative -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="goToScreen(2)" class="text-sm text-[#70757A] hover:text-[#1E1F20] flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-2 py-1 min-h-[44px]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Back to scenarios
+            </button>
+            <div id="s2StageLabel" class="text-xs font-semibold text-[#2563EB] uppercase tracking-wider bg-[#EFF6FF] px-3 py-1 rounded-full">Motion</div>
+          </div>
+
+          <!-- Stage dots -->
+          <div class="flex items-center gap-2 mb-6" id="s2Dots"></div>
+
+          <div id="s2Content" class="space-y-6">
+            <!-- Content injected by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 5: Scenario 3 — Reading an Agenda Packet (unchanged structure) -->
+    <div id="screen5" class="screen">
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        <!-- Left: Document Visual -->
+        <div class="lg:w-[380px] flex-shrink-0">
+          <div class="bg-[#F7FAFB] border border-[#E0E6EC] rounded-2xl p-5 lg:sticky lg:top-[84px]">
+            <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">Agenda Packet</h3>
+            <div class="bg-white rounded-xl border border-[#D1D8DF] p-4 shadow-sm">
+              <div class="flex items-center gap-3 mb-4 pb-3 border-b border-[#E0E6EC]">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#E00C30" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <div>
+                  <div class="text-sm font-medium text-[#1E1F20]">Agenda_Packet_Mar28.pdf</div>
+                  <div class="text-xs text-[#879099]">47 pages</div>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <div id="packetSection1" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE]">
+                  <div class="w-1.5 h-1.5 rounded-full bg-[#2563EB]"></div>
+                  <span class="text-xs font-medium text-[#2563EB]">Agenda (pp. 1-2)</span>
+                </div>
+                <div id="packetSection2" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white">
+                  <div class="w-1.5 h-1.5 rounded-full bg-[#D1D8DF]"></div>
+                  <span class="text-xs text-[#70757A]">Consent Agenda (pp. 3-5)</span>
+                </div>
+                <div id="packetSection3" class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white">
+                  <div class="w-1.5 h-1.5 rounded-full bg-[#D1D8DF]"></div>
+                  <span class="text-xs text-[#70757A]">Staff Reports (pp. 6-30)</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white">
+                  <div class="w-1.5 h-1.5 rounded-full bg-[#D1D8DF]"></div>
+                  <span class="text-xs text-[#70757A]">Resolutions (pp. 31-38)</span>
+                </div>
+                <div class="flex items-center gap-2 px-3 py-2 rounded-lg bg-white">
+                  <div class="w-1.5 h-1.5 rounded-full bg-[#D1D8DF]"></div>
+                  <span class="text-xs text-[#70757A]">Public Comments (pp. 39-47)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Narrative -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between mb-6">
+            <button onclick="goToScreen(2)" class="text-sm text-[#70757A] hover:text-[#1E1F20] flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-2 py-1 min-h-[44px]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Back to scenarios
+            </button>
+            <div id="s3StageLabel" class="text-xs font-semibold text-[#30A541] uppercase tracking-wider bg-[#F0FDF4] px-3 py-1 rounded-full">The Packet Arrives</div>
+          </div>
+
+          <div id="s3Content" class="space-y-6">
+            <!-- Content injected by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 6: Sentiment Check-in -->
+    <div id="screen6" class="screen">
+      <div class="max-w-lg mx-auto text-center pt-8">
+        <div class="w-16 h-16 rounded-full bg-[#EFF6FF] flex items-center justify-center mx-auto mb-6">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </div>
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-2">How are you feeling about your first meeting?</h1>
+        <p class="text-[#70757A] mb-8">Be honest. This is just for you.</p>
+
+        <div class="space-y-3">
+          <button onclick="handleSentiment('ready')" class="sentiment-card w-full text-left bg-[#F0FDF4] border border-[#BBF7D0] rounded-2xl p-5 flex items-center gap-4 focus:outline-none focus:ring-2 focus:ring-[#30A541] focus:ring-offset-2 min-h-[44px]" tabindex="0">
+            <div class="w-10 h-10 rounded-full bg-[#DCFCE7] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">I feel ready</div>
+              <div class="text-sm text-[#70757A]">Let me see my governance reference</div>
+            </div>
+          </button>
+
+          <button onclick="handleSentiment('getting-there')" class="sentiment-card w-full text-left bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-5 flex items-center gap-4 focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]" tabindex="0">
+            <div class="w-10 h-10 rounded-full bg-[#DBEAFE] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">Getting there, but I have questions</div>
+              <div class="text-sm text-[#70757A]">I want to keep learning</div>
+            </div>
+          </button>
+
+          <button onclick="handleSentiment('not-sure')" class="sentiment-card w-full text-left bg-[#FFF7ED] border border-[#FED7AA] rounded-2xl p-5 flex items-center gap-4 focus:outline-none focus:ring-2 focus:ring-[#F97316] focus:ring-offset-2 min-h-[44px]" tabindex="0">
+            <div class="w-10 h-10 rounded-full bg-[#FFEDD5] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">I'm still not sure</div>
+              <div class="text-sm text-[#70757A]">I could use some reassurance</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 7: Reassurance Path -->
+    <div id="screen7" class="screen">
+      <div class="max-w-2xl mx-auto">
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-2">Here are three things you can say if you get stuck</h1>
+        <p class="text-[#70757A] mb-8">Every experienced council member has used at least one of these.</p>
+
+        <div class="space-y-4 mb-10">
+          <div class="bg-white border-l-4 border-[#2563EB] rounded-r-2xl border border-[#E0E6EC] p-5">
+            <p class="text-[17px] font-medium text-[#1E1F20] italic mb-2">"I'd like more time to review this before voting."</p>
+            <p class="text-sm text-[#70757A]">This is always appropriate. Asking for time is a sign of diligence, not weakness. Motions can be tabled.</p>
+          </div>
+
+          <div class="bg-white border-l-4 border-[#2563EB] rounded-r-2xl border border-[#E0E6EC] p-5">
+            <p class="text-[17px] font-medium text-[#1E1F20] italic mb-2">"Can staff provide more detail on the cost breakdown?"</p>
+            <p class="text-sm text-[#70757A]">Staff is there to support the council. Asking for information is literally their job.</p>
+          </div>
+
+          <div class="bg-white border-l-4 border-[#2563EB] rounded-r-2xl border border-[#E0E6EC] p-5">
+            <p class="text-[17px] font-medium text-[#1E1F20] italic mb-2">"Point of information, could you clarify what we're voting on?"</p>
+            <p class="text-sm text-[#70757A]">If you're confused, at least one other person at the table is too. Asking for clarity helps everyone.</p>
+          </div>
+        </div>
+
+        <div class="mb-10">
+          <h2 class="text-lg font-semibold text-[#1E1F20] mb-5">Things that feel like a big deal but aren't</h2>
+          <div class="space-y-4">
+            <div class="bg-[#F7FAFB] rounded-2xl p-5">
+              <div class="font-medium text-[#1E1F20] mb-1">Not knowing something.</div>
+              <div class="text-sm text-[#70757A]">You weren't elected because you know everything. You were elected because your community trusts your judgment.</div>
+            </div>
+            <div class="bg-[#F7FAFB] rounded-2xl p-5">
+              <div class="font-medium text-[#1E1F20] mb-1">Voting differently from everyone else.</div>
+              <div class="text-sm text-[#70757A]">Dissenting votes are recorded and respected. They're a feature of representative democracy.</div>
+            </div>
+            <div class="bg-[#F7FAFB] rounded-2xl p-5">
+              <div class="font-medium text-[#1E1F20] mb-1">Saying the wrong thing on the record.</div>
+              <div class="text-sm text-[#70757A]">You can ask to amend or clarify your statements. The record is more forgiving than it feels.</div>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="goToScreen(8)" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-6 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+          See my governance reference &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- SCREEN 8: Personalized Governance Reference -->
+    <div id="screen8" class="screen">
+      <div class="max-w-2xl mx-auto">
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-2">Your Governance Reference</h1>
+        <p class="text-[#70757A] mb-8">Personalized for Oakridge, District 4. You can come back to this anytime from your dashboard.</p>
+
+        <div class="space-y-4">
+          <!-- Section 1: Government Structure (expanded) -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl overflow-hidden">
+            <button onclick="toggleSection('ref1')" class="w-full flex items-center justify-between p-5 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] min-h-[44px]" aria-expanded="true">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+                </div>
+                <span class="font-semibold text-[#1E1F20]">Government Structure</span>
+              </div>
+              <svg id="ref1Arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#879099" stroke-width="2" class="transition-transform rotate-180"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="ref1" class="collapsible-content open">
+              <div class="px-5 pb-5 space-y-4">
+                <div class="bg-[#F7FAFB] rounded-xl p-4">
+                  <div class="text-xs font-semibold text-[#879099] uppercase tracking-wider mb-2">Form of Government</div>
+                  <div class="font-medium text-[#1E1F20] mb-1">Council-Manager</div>
+                  <div class="text-sm text-[#70757A]">The city manager handles day-to-day operations. The council sets policy and approves budgets. You can't direct departments to do things directly; that goes through the manager.</div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="bg-[#F7FAFB] rounded-xl p-4">
+                    <div class="text-xs font-semibold text-[#879099] uppercase tracking-wider mb-1">Standard Vote</div>
+                    <div class="text-lg font-semibold text-[#1E1F20]">4 of 7</div>
+                    <div class="text-xs text-[#70757A]">Simple majority</div>
+                  </div>
+                  <div class="bg-[#F7FAFB] rounded-xl p-4">
+                    <div class="text-xs font-semibold text-[#879099] uppercase tracking-wider mb-1">Budget Adoption</div>
+                    <div class="text-lg font-semibold text-[#1E1F20]">5 of 7</div>
+                    <div class="text-xs text-[#70757A]">Supermajority</div>
+                  </div>
+                </div>
+                <div class="bg-[#F7FAFB] rounded-xl p-4">
+                  <div class="text-xs font-semibold text-[#879099] uppercase tracking-wider mb-2">Committees</div>
+                  <div class="text-sm text-[#70757A] mb-2">4 standing committees. New members typically serve on 2.</div>
+                  <div class="flex flex-wrap gap-2">
+                    <span class="text-xs bg-white border border-[#E0E6EC] rounded-full px-3 py-1">Finance</span>
+                    <span class="text-xs bg-white border border-[#E0E6EC] rounded-full px-3 py-1">Public Safety</span>
+                    <span class="text-xs bg-white border border-[#E0E6EC] rounded-full px-3 py-1">Infrastructure</span>
+                    <span class="text-xs bg-white border border-[#E0E6EC] rounded-full px-3 py-1">Parks & Rec</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: District Profile (collapsed, coming soon) -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl overflow-hidden">
+            <button onclick="toggleSection('ref2')" class="w-full flex items-center justify-between p-5 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] min-h-[44px]" aria-expanded="false">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-[#FEF3C7] flex items-center justify-center flex-shrink-0">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </div>
+                <div>
+                  <span class="font-semibold text-[#1E1F20]">District Profile</span>
+                  <span class="ml-2 text-xs text-[#D97706] bg-[#FEF3C7] px-2 py-0.5 rounded-full">Coming soon</span>
+                </div>
+              </div>
+              <svg id="ref2Arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#879099" stroke-width="2" class="transition-transform"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="ref2" class="collapsible-content">
+              <div class="px-5 pb-5">
+                <div class="bg-[#FEF3C7] rounded-xl p-4 text-center">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5" class="mx-auto mb-2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                  <div class="text-sm font-medium text-[#92400E]">We're building your district profile</div>
+                  <div class="text-xs text-[#B45309] mt-1">Voter data and census records for your 18,000 constituents</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: How Things Work (expanded) -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl overflow-hidden">
+            <button onclick="toggleSection('ref3')" class="w-full flex items-center justify-between p-5 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] min-h-[44px]" aria-expanded="true">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-[#F0FDF4] flex items-center justify-center flex-shrink-0">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                </div>
+                <span class="font-semibold text-[#1E1F20]">How Things Work</span>
+              </div>
+              <svg id="ref3Arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#879099" stroke-width="2" class="transition-transform rotate-180"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="ref3" class="collapsible-content open">
+              <div class="px-5 pb-5 space-y-3">
+                <div class="flex items-start gap-3 bg-[#F7FAFB] rounded-xl p-4">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70757A" stroke-width="1.5" class="flex-shrink-0 mt-0.5"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  <div>
+                    <div class="text-sm font-medium text-[#1E1F20]">Meeting Calendar</div>
+                    <div class="text-sm text-[#70757A]">2nd & 4th Tuesdays, 5 PM, City Hall Council Chambers</div>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 bg-[#F7FAFB] rounded-xl p-4">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70757A" stroke-width="1.5" class="flex-shrink-0 mt-0.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <div>
+                    <div class="text-sm font-medium text-[#1E1F20]">Agendas Published</div>
+                    <div class="text-sm text-[#70757A]">Wednesday before each meeting</div>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 bg-[#F7FAFB] rounded-xl p-4">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70757A" stroke-width="1.5" class="flex-shrink-0 mt-0.5"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+                  <div>
+                    <div class="text-sm font-medium text-[#1E1F20]">Budget Cycle</div>
+                    <div class="text-sm text-[#70757A]">FY starts July 1. Workshops in March. Public hearing in May. Adoption vote in June.</div>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 bg-[#F7FAFB] rounded-xl p-4">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70757A" stroke-width="1.5" class="flex-shrink-0 mt-0.5"><path d="M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4-4v2"/><path d="M22 21l-3-3m0 0l-3-3m3 3l3-3m-3 3l-3 3"/></svg>
+                  <div>
+                    <div class="text-sm font-medium text-[#1E1F20]">How Legislation Passes</div>
+                    <div class="text-sm text-[#70757A]">Staff report, committee review, first reading, public hearing, second reading, vote</div>
+                  </div>
+                </div>
+                <div class="flex items-start gap-3 bg-[#F7FAFB] rounded-xl p-4">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#70757A" stroke-width="1.5" class="flex-shrink-0 mt-0.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+                  <div>
+                    <div class="text-sm font-medium text-[#1E1F20]">Public Comment</div>
+                    <div class="text-sm text-[#70757A]">3-minute limit per speaker during designated periods</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 4: Priorities note (replaces old Priorities Translated) -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl overflow-hidden p-5">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-[#F0FDF4] flex items-center justify-center flex-shrink-0">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <div>
+                <span class="font-semibold text-[#1E1F20]">Campaign Priorities</span>
+              </div>
+            </div>
+            <p class="text-sm text-[#70757A] mt-3 ml-11">Your campaign priorities are woven into your 90-day plan below. Each promise is mapped to the governance actions, committees, and timelines needed to make it happen.</p>
+          </div>
+
+          <!-- Section 5: First 90 Days (restructured with campaign priorities) -->
+          <div class="bg-white border border-[#D1D8DF] rounded-2xl overflow-hidden">
+            <button onclick="toggleSection('ref5')" class="w-full flex items-center justify-between p-5 text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#2563EB] min-h-[44px]" aria-expanded="true">
+              <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                </div>
+                <span class="font-semibold text-[#1E1F20]">Your First 90 Days: From Campaign Promises to Governance</span>
+              </div>
+              <svg id="ref5Arrow" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#879099" stroke-width="2" class="transition-transform rotate-180"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="ref5" class="collapsible-content open">
+              <div class="px-5 pb-5 space-y-6">
+
+                <!-- Campaign Priorities Mapped -->
+                <div>
+                  <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">Your campaign priorities mapped to governance</h3>
+                  <div class="space-y-4">
+                    <!-- Priority 1: Stormwater -->
+                    <div class="bg-[#F7FAFB] rounded-xl p-4 border-l-4 border-[#2563EB]">
+                      <div class="font-semibold text-[#1E1F20] mb-2">"Fix the stormwater drainage on Oak Street"</div>
+                      <div class="space-y-2 text-sm text-[#70757A]">
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span><strong class="text-[#1E1F20]">Infrastructure Committee</strong> has jurisdiction</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Requires a budget allocation vote (4 of 7)</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Submit a council member request to Public Works in Week 2. Get on Infrastructure Committee in Month 1. Budget window opens in March.</span>
+                        </div>
+                      </div>
+                      <div class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] bg-[#EFF6FF] px-2 py-0.5 rounded-full">Year 1 item</div>
+                    </div>
+
+                    <!-- Priority 2: Housing -->
+                    <div class="bg-[#F7FAFB] rounded-xl p-4 border-l-4 border-[#F97316]">
+                      <div class="font-semibold text-[#1E1F20] mb-2">"Build more affordable housing"</div>
+                      <div class="space-y-2 text-sm text-[#70757A]">
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span><strong class="text-[#1E1F20]">Planning Commission</strong> handles zoning changes</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Requires public hearing + 4 of 7 vote</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F97316" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Two colleagues voted against the last density increase. This is a multi-year coalition effort.</span>
+                        </div>
+                      </div>
+                      <div class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#9A3412] bg-[#FFF7ED] px-2 py-0.5 rounded-full">Multi-year effort</div>
+                    </div>
+
+                    <!-- Priority 3: Transparency -->
+                    <div class="bg-[#F7FAFB] rounded-xl p-4 border-l-4 border-[#30A541]">
+                      <div class="font-semibold text-[#1E1F20] mb-2">"Increase transparency in city spending"</div>
+                      <div class="space-y-2 text-sm text-[#70757A]">
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span><strong class="text-[#1E1F20]">Finance Committee</strong> has jurisdiction</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Can request quarterly budget reports without a vote</span>
+                        </div>
+                        <div class="flex items-start gap-2">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2" class="flex-shrink-0 mt-0.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+                          <span>Month 1 item: request access to the city's financial dashboard</span>
+                        </div>
+                      </div>
+                      <div class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#166534] bg-[#F0FDF4] px-2 py-0.5 rounded-full">Month 1 item</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 90-Day Timeline -->
+                <div class="pt-2">
+                  <h3 class="text-sm font-semibold text-[#879099] uppercase tracking-wider mb-4">The timeline</h3>
+
+                  <div class="border-l-2 border-[#2563EB] pl-4 mb-6">
+                    <div class="text-xs font-semibold text-[#2563EB] uppercase tracking-wider mb-2">Days 1-30: Learn the System</div>
+                    <ul class="text-sm text-[#70757A] space-y-1.5">
+                      <li>Attend every meeting, read municipal code for your committees</li>
+                      <li>Meet colleagues one-on-one (especially the 2 who voted against density increases)</li>
+                      <li>Request department briefings from Public Works (stormwater) and Planning (housing)</li>
+                      <li class="text-[#2563EB] font-medium">Submit council member request to Public Works re: Oak Street drainage</li>
+                      <li class="text-[#30A541] font-medium">Request access to the city financial dashboard</li>
+                    </ul>
+                  </div>
+
+                  <div class="border-l-2 border-[#F97316] pl-4 mb-6">
+                    <div class="text-xs font-semibold text-[#F97316] uppercase tracking-wider mb-2">Days 31-60: Build Relationships</div>
+                    <ul class="text-sm text-[#70757A] space-y-1.5">
+                      <li class="text-[#2563EB] font-medium">Get assigned to Infrastructure and Finance committees</li>
+                      <li>Ask substantive questions in committee about the drainage project timeline</li>
+                      <li>Schedule 2 constituent listening sessions focused on housing and transparency</li>
+                      <li class="text-[#F97316] font-medium">Identify coalition partners for the density conversation</li>
+                    </ul>
+                  </div>
+
+                  <div class="border-l-2 border-[#30A541] pl-4">
+                    <div class="text-xs font-semibold text-[#30A541] uppercase tracking-wider mb-2">Days 61-90: Take Positions</div>
+                    <ul class="text-sm text-[#70757A] space-y-1.5">
+                      <li class="text-[#30A541] font-medium">Propose a resolution for quarterly public budget reports (transparency promise)</li>
+                      <li class="text-[#2563EB] font-medium">Build coalition for infrastructure budget allocation (stormwater)</li>
+                      <li>Set six-month agenda publicly, anchored to the three campaign promises</li>
+                    </ul>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8">
+          <button onclick="goToScreen(9)" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-6 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+            Complete orientation &rarr;
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 9: Completion -->
+    <div id="screen9" class="screen">
+      <div class="max-w-lg mx-auto text-center pt-12">
+        <div class="checkmark-circle w-20 h-20 rounded-full bg-[#F0FDF4] flex items-center justify-center mx-auto mb-6">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h1 class="text-[28px] font-bold text-[#1E1F20] mb-3">You're ready for your first meeting.</h1>
+        <p class="text-[#70757A] mb-10">Your governance reference is saved to your dashboard. Come back to it anytime.</p>
+
+        <div class="space-y-3">
+          <button onclick="orientationComplete = true; navigateTo('dashboard');" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-8 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px] w-full sm:w-auto">
+            Go to my dashboard &rarr;
+          </button>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-2">
+            <button onclick="goToScreen(2)" class="text-sm text-[#2563EB] hover:text-[#0D3CB5] font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-4 py-2 min-h-[44px]">
+              Review the scenarios again
+            </button>
+            <button onclick="goToScreen(10)" class="text-sm text-[#2563EB] hover:text-[#0D3CB5] font-medium focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-4 py-2 min-h-[44px]">
+              Review with flashcards
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-12 bg-[#F7FAFB] rounded-2xl p-5 text-center">
+          <div class="text-sm text-[#70757A]">Your first meeting</div>
+          <div class="text-lg font-semibold text-[#1E1F20] mt-1">Tuesday, March 28 at 5 PM</div>
+          <div class="text-sm text-[#879099] mt-1">Oakridge City Hall Council Chambers</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 10: Flashcard Review -->
+    <div id="screen10" class="screen">
+      <div class="max-w-xl mx-auto pt-4">
+        <div class="flex items-center justify-between mb-6">
+          <button onclick="goToScreen(9)" class="text-sm text-[#70757A] hover:text-[#1E1F20] flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-2 py-1 min-h-[44px]">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Done reviewing
+          </button>
+          <span id="flashcardCount" class="text-sm font-medium text-[#70757A]">Card 1 of 11</span>
+        </div>
+
+        <p class="text-center text-sm text-[#879099] mb-4">Tap the card to flip it</p>
+
+        <div class="flashcard-container" style="height: 320px;" onclick="flipFlashcard()">
+          <div id="flashcardInner" class="flashcard-inner" style="height: 100%;">
+            <div class="flashcard-front bg-white border-2 border-[#D1D8DF] rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:border-[#2563EB] transition-colors" style="height: 320px;">
+              <div class="text-xs font-semibold text-[#2563EB] uppercase tracking-wider mb-4">Question</div>
+              <p id="flashcardQuestion" class="text-lg font-semibold text-[#1E1F20] leading-relaxed"></p>
+              <div class="mt-6 text-xs text-[#879099]">Tap to see the answer</div>
+            </div>
+            <div class="flashcard-back bg-[#F0FDF4] border-2 border-[#BBF7D0] rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer hover:border-[#30A541] transition-colors" style="height: 320px;">
+              <div class="text-xs font-semibold text-[#30A541] uppercase tracking-wider mb-4">Answer</div>
+              <p id="flashcardAnswer" class="text-[15px] text-[#1E1F20] leading-relaxed"></p>
+              <div class="mt-6 text-xs text-[#879099]">Tap to see the question</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between mt-6">
+          <button onclick="prevFlashcard()" id="flashcardPrev" class="text-sm text-[#70757A] hover:text-[#1E1F20] flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-3 py-2 min-h-[44px]">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            Previous
+          </button>
+          <div class="flex items-center gap-1.5" id="flashcardDots"></div>
+          <button onclick="nextFlashcard()" id="flashcardNext" class="text-sm text-[#2563EB] hover:text-[#0D3CB5] font-medium flex items-center gap-1 focus:outline-none focus:ring-2 focus:ring-[#2563EB] rounded px-3 py-2 min-h-[44px]">
+            Next
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 11: Orientation completed return view -->
+    <div id="screen11" class="screen">
+      <div class="max-w-lg mx-auto text-center pt-8">
+        <div class="w-16 h-16 rounded-full bg-[#F0FDF4] flex items-center justify-center mx-auto mb-6">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-2">Orientation complete</h1>
+        <p class="text-[#70757A] mb-10">You finished all three scenarios. Here are your review options.</p>
+
+        <div class="space-y-3 max-w-sm mx-auto">
+          <button onclick="s1Stage=0; s2Stage=0; s3Stage=0; scenariosCompleted={1:false,2:false,3:false}; goToScreen(2);" class="w-full bg-white border border-[#D1D8DF] hover:border-[#2563EB] rounded-2xl p-5 text-left flex items-center gap-4 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] min-h-[44px]">
+            <div class="w-10 h-10 rounded-xl bg-[#EFF6FF] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">Review scenarios</div>
+              <div class="text-sm text-[#70757A]">Walk through the full experience again</div>
+            </div>
+          </button>
+
+          <button onclick="goToScreen(10)" class="w-full bg-white border border-[#D1D8DF] hover:border-[#2563EB] rounded-2xl p-5 text-left flex items-center gap-4 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] min-h-[44px]">
+            <div class="w-10 h-10 rounded-xl bg-[#FEF3C7] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">Quick review: Flashcards</div>
+              <div class="text-sm text-[#70757A]">Flip through key questions and answers</div>
+            </div>
+          </button>
+
+          <button onclick="goToScreen(8)" class="w-full bg-white border border-[#D1D8DF] hover:border-[#2563EB] rounded-2xl p-5 text-left flex items-center gap-4 transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] min-h-[44px]">
+            <div class="w-10 h-10 rounded-xl bg-[#F0FDF4] flex items-center justify-center flex-shrink-0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </div>
+            <div>
+              <div class="font-semibold text-[#1E1F20]">Your governance reference</div>
+              <div class="text-sm text-[#70757A]">Jump to your personalized reference</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ==========================================
+// State Management
+// ==========================================
+let currentScreen = 0;
+let currentSection = 'dashboard'; // 'dashboard' or 'orientation'
+let scenariosCompleted = { 1: false, 2: false, 3: false };
+let orientationComplete = false;
+let s1Stage = 0;
+let s2Stage = 0;
+let s3Stage = 0;
+
+// ==========================================
+// Navigation (Dashboard vs Orientation)
+// ==========================================
+function navigateTo(section) {
+  currentSection = section;
+  updateSidebarNav();
+
+  if (section === 'dashboard') {
+    goToScreen(0);
+  } else if (section === 'orientation') {
+    if (orientationComplete) {
+      goToScreen(11); // completed return view
+    } else if (currentScreen >= 1 && currentScreen <= 9) {
+      // Already in orientation, stay where they are
+      return;
+    } else {
+      goToScreen(1); // welcome screen
+    }
+  }
+}
+
+function updateSidebarNav() {
+  const navDash = document.getElementById('navDashboard');
+  const navOri = document.getElementById('navOrientation');
+
+  if (currentSection === 'dashboard') {
+    navDash.className = 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-white text-[#2563EB] font-medium shadow-sm mb-1';
+    navOri.className = 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#70757A] hover:bg-white hover:text-[#1E1F20] mb-1';
+  } else {
+    navDash.className = 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-[#70757A] hover:bg-white hover:text-[#1E1F20] mb-1';
+    navOri.className = 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm bg-white text-[#2563EB] font-medium shadow-sm mb-1';
+  }
+
+  // Update mobile header label
+  const label = document.getElementById('mobileHeaderLabel');
+  label.textContent = currentSection === 'dashboard' ? 'Dashboard' : 'Orientation';
+
+  // Show/hide progress bar
+  const progressBar = document.getElementById('progressBar');
+  if (currentSection === 'dashboard') {
+    progressBar.style.display = 'none';
+    document.getElementById('contentContainer').style.paddingTop = '68px';
+    // On mobile, reduce top padding since no progress bar
+    if (window.innerWidth < 1024) {
+      document.getElementById('contentContainer').style.paddingTop = '68px';
+    }
+  } else {
+    progressBar.style.display = '';
+    document.getElementById('contentContainer').style.paddingTop = '';
+  }
+}
+
+// ==========================================
+// Screen Navigation
+// ==========================================
+function goToScreen(n) {
+  const current = document.getElementById('screen' + currentScreen);
+  const next = document.getElementById('screen' + n);
+  if (!current || !next || n === currentScreen) return;
+
+  // Update section tracking
+  if (n === 0) {
+    currentSection = 'dashboard';
+  } else {
+    currentSection = 'orientation';
+  }
+  updateSidebarNav();
+
+  current.classList.remove('active');
+  current.classList.add('exiting');
+
+  setTimeout(() => {
+    current.classList.remove('exiting');
+    next.classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    currentScreen = n;
+    updateProgress();
+
+    // Init screen-specific content
+    if (n === 0) updateDashboard();
+    if (n === 1) initScreen1();
+    if (n === 2) updateScenarioHub();
+    if (n === 3) { if (s1Stage === 0) s1Stage = 1; renderS1(); }
+    if (n === 4) { if (s2Stage === 0) s2Stage = 1; renderS2(); }
+    if (n === 5 && s3Stage === 0) { s3Stage = 1; renderS3(); }
+    if (n === 10) initFlashcards();
+  }, 300);
+}
+
+function updateProgress() {
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  const pct = document.getElementById('progressPercent');
+
+  const completedCount = Object.values(scenariosCompleted).filter(Boolean).length;
+  let progress = 0;
+  let labelText = 'Getting started';
+
+  if (currentScreen === 0) { progress = 0; labelText = 'Dashboard'; }
+  else if (currentScreen === 1) { progress = 0; labelText = 'Getting started'; }
+  else if (currentScreen === 2) {
+    progress = 10 + (completedCount * 20);
+    labelText = completedCount === 0 ? 'Choose a scenario' : completedCount + ' of 3 scenarios completed';
+  }
+  else if (currentScreen === 3) {
+    const totalS1Pages = 10;
+    progress = 15 + (Math.min(s1Stage, totalS1Pages) / totalS1Pages) * 15;
+    labelText = 'Scenario 1 of 3';
+  }
+  else if (currentScreen === 4) {
+    const totalS2Pages = 8;
+    progress = 35 + (Math.min(s2Stage, totalS2Pages) / totalS2Pages) * 15;
+    labelText = 'Scenario 2 of 3';
+  }
+  else if (currentScreen === 5) { progress = 55 + (s3Stage / 6) * 15; labelText = 'Scenario 3 of 3'; }
+  else if (currentScreen === 6) { progress = 75; labelText = 'Almost there'; }
+  else if (currentScreen === 7) { progress = 80; labelText = 'Safety-net phrases'; }
+  else if (currentScreen === 8) { progress = 90; labelText = 'Your reference'; }
+  else if (currentScreen === 9) { progress = 100; labelText = 'Orientation complete'; }
+  else if (currentScreen === 10) { progress = 100; labelText = 'Flashcard review'; }
+  else if (currentScreen === 11) { progress = 100; labelText = 'Orientation complete'; }
+
+  fill.style.width = Math.min(progress, 100) + '%';
+  label.textContent = labelText;
+  pct.textContent = Math.round(Math.min(progress, 100)) + '%';
+}
+
+// ==========================================
+// Dashboard
+// ==========================================
+function updateDashboard() {
+  const completedCount = Object.values(scenariosCompleted).filter(Boolean).length;
+  const btn = document.getElementById('dashOrientationBtn');
+  const progressEl = document.getElementById('dashOrientationProgress');
+
+  if (orientationComplete) {
+    btn.textContent = 'Review your orientation';
+    btn.onclick = () => navigateTo('orientation');
+    progressEl.innerHTML = '<div class="flex items-center gap-2 text-sm text-[#30A541] font-medium"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> Completed</div>';
+    // Remove the blue border
+    document.getElementById('dashOrientationCard').className = 'dash-card bg-white border border-[#D1D8DF] rounded-2xl p-6 mb-6';
+  } else if (completedCount > 0) {
+    btn.textContent = 'Continue your orientation \u2192';
+    progressEl.innerHTML = `<div class="flex items-center gap-2 mt-2 mb-1"><div class="flex-1 h-1.5 bg-[#EEF3F6] rounded-full overflow-hidden"><div class="h-full bg-[#2563EB] rounded-full" style="width: ${(completedCount/3)*100}%"></div></div><span class="text-xs text-[#70757A]">${completedCount}/3 scenarios</span></div>`;
+  } else {
+    btn.textContent = 'Start your orientation \u2192';
+    progressEl.innerHTML = '<div class="text-xs text-[#879099] mt-1">About 20 minutes</div>';
+  }
+
+  // Update badge
+  const badge = document.getElementById('navOrientationBadge');
+  if (orientationComplete) {
+    badge.textContent = 'Done';
+    badge.className = 'ml-auto bg-[#30A541] text-white text-[10px] font-medium px-2 py-0.5 rounded-full';
+  }
+}
+
+function updateChecklist() {
+  const checks = document.querySelectorAll('#dashChecklist input[type="checkbox"]');
+  const checked = [...checks].filter(c => c.checked).length;
+  document.getElementById('checklistProgress').textContent = checked + ' of 3 complete';
+}
+
+// ==========================================
+// Screen 1: Profile Card Animation
+// ==========================================
+function initScreen1() {
+  const rows = [
+    { label: 'Role', value: 'Council Member', insight: "You'll vote on ordinances, budgets, and resolutions" },
+    { label: 'Council size', value: '7 members', insight: 'Your quorum: 4 of 7 members' },
+    { label: 'District', value: 'District 4', insight: '18,000 constituents' },
+    { label: 'Term', value: 'First term', insight: 'Next meeting: 2nd Tuesday, 7 PM' },
+    { label: 'Meetings', value: '2nd & 4th Tuesdays', insight: 'Council-Manager form of government' },
+  ];
+
+  const container = document.getElementById('profileRows');
+  container.innerHTML = '';
+
+  rows.forEach((row, i) => {
+    const div = document.createElement('div');
+    div.className = 'py-3 border-b border-[#EEF3F6] last:border-0';
+    div.innerHTML = `
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-sm text-[#879099]">${row.label}</span>
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-medium text-[#1E1F20]">${row.value}</span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5" class="opacity-0" id="check${i}"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+      </div>
+      <div class="text-xs text-[#2563EB] opacity-0" id="insight${i}">${row.insight}</div>
+    `;
+    container.appendChild(div);
+
+    setTimeout(() => {
+      const check = document.getElementById('check' + i);
+      const insight = document.getElementById('insight' + i);
+      if (check) { check.style.transition = 'opacity 0.3s'; check.style.opacity = '1'; }
+      if (insight) { insight.classList.add('fade-in'); }
+    }, 600 + i * 400);
+  });
+}
+
+// ==========================================
+// Scenario Hub
+// ==========================================
+function updateScenarioHub() {
+  const count = Object.values(scenariosCompleted).filter(Boolean).length;
+  document.getElementById('scenarioFill').style.width = (count / 3 * 100) + '%';
+  document.getElementById('scenarioCount').textContent = count + ' of 3 completed';
+
+  [1,2,3].forEach(n => {
+    const badge = document.getElementById('scenario' + n + 'Badge');
+    const btn = document.getElementById('scenario' + n + 'Btn');
+    if (scenariosCompleted[n]) {
+      badge.textContent = 'Completed';
+      badge.className = 'text-xs font-medium px-2 py-0.5 rounded-full bg-[#F0FDF4] text-[#30A541]';
+      btn.textContent = 'Review again';
+      btn.className = 'bg-white hover:bg-[#F7FAFB] text-[#1E1F20] border border-[#D1D8DF] font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]';
+    }
+  });
+
+  // Show continue button if all done
+  if (count === 3 && currentScreen === 2) {
+    if (!document.getElementById('continueBtn')) {
+      const btn = document.createElement('div');
+      btn.id = 'continueBtn';
+      btn.className = 'text-center mt-6';
+      btn.innerHTML = '<button onclick="goToScreen(6)" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-6 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>';
+      document.getElementById('screen2').querySelector('.space-y-4').after(btn);
+    }
+  }
+}
+
+// ==========================================
+// Scenario Content Renderer
+// ==========================================
+function renderNarrative(text) {
+  return `<p class="text-[15px] text-[#1E1F20] leading-relaxed">${text}</p>`;
+}
+
+function renderCallout(text) {
+  return `<div class="bg-[#FFFBEB] border border-[#FDE68A] rounded-xl p-4"><p class="text-sm text-[#92400E]">${text}</p></div>`;
+}
+
+function renderQuestion(questionText, options, scenarioKey) {
+  let html = `<div class="mt-4"><p class="font-semibold text-[#1E1F20] mb-3">${questionText}</p><div class="space-y-2" id="${scenarioKey}Options">`;
+  options.forEach((opt, i) => {
+    html += `<button class="option-btn w-full text-left border border-[#D1D8DF] rounded-full px-5 py-3 text-sm text-[#1E1F20] min-h-[44px] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-1" onclick="handleAnswer('${scenarioKey}', ${i})" id="${scenarioKey}_opt${i}">${opt.text}</button>`;
+  });
+  html += `</div><div id="${scenarioKey}Feedback" class="mt-3 hidden"></div></div>`;
+  return html;
+}
+
+function handleAnswer(key, selected) {
+  const data = questionData[key];
+  if (!data) return;
+
+  const container = document.getElementById(key + 'Options');
+  const feedback = document.getElementById(key + 'Feedback');
+  const buttons = container.querySelectorAll('.option-btn');
+
+  buttons.forEach((btn, i) => {
+    btn.disabled = true;
+    if (i === data.correct) btn.classList.add('correct');
+    else if (i === selected) btn.classList.add('incorrect');
+  });
+
+  const isCorrect = selected === data.correct;
+  feedback.className = 'mt-3 rounded-xl p-4 text-sm ' + (isCorrect ? 'bg-[#F0FDF4] text-[#166534]' : 'bg-[#FFF7ED] text-[#9A3412]');
+  feedback.textContent = data.options[selected].feedback;
+
+  // Show continue button
+  const continueId = key + 'Continue';
+  if (!document.getElementById(continueId)) {
+    const btn = document.createElement('button');
+    btn.id = continueId;
+    btn.className = 'mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]';
+    btn.textContent = 'Continue \u2192';
+    btn.onclick = data.onContinue;
+    feedback.parentNode.appendChild(btn);
+  }
+}
+
+// ==========================================
+// Stage dots rendering
+// ==========================================
+function renderStageDots(containerId, totalPages, currentPage) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+  let html = '';
+  for (let i = 1; i <= totalPages; i++) {
+    let cls = 'stage-dot';
+    if (i === currentPage) cls += ' active';
+    else if (i < currentPage) cls += ' completed';
+    html += `<div class="${cls}"></div>`;
+  }
+  html += `<span class="text-xs text-[#879099] ml-2">${currentPage} of ${totalPages}</span>`;
+  container.innerHTML = html;
+}
+
+// ==========================================
+// SCENARIO 1: First Council Meeting (paginated: 10 pages — 5 teach + 5 quiz)
+// ==========================================
+const s1StageNames = ['CALL TO ORDER', 'CALL TO ORDER', 'QUORUM CHECK', 'QUORUM CHECK', 'OLD BUSINESS', 'OLD BUSINESS', 'NEW BUSINESS', 'NEW BUSINESS', 'ADJOURNMENT', 'ADJOURNMENT'];
+const questionData = {};
+
+function renderS1() {
+  const content = document.getElementById('s1Content');
+  const stageLabel = document.getElementById('s1StageLabel');
+  const totalPages = 10;
+  const pageIndex = Math.min(s1Stage, totalPages);
+  stageLabel.textContent = s1Stage === 10 ? 'COMPLETE' : (s1StageNames[pageIndex - 1] || s1StageNames[0]);
+  renderStageDots('s1Dots', totalPages, pageIndex);
+
+  let html = '';
+
+  // Page 1: TEACH — Call to Order
+  if (s1Stage === 1) {
+    html = renderNarrative("It's 5 PM on a Monday. You're seated at the council table in City Hall. The chamber is smaller than you expected. About a dozen residents sit in rows behind you. A few are on their phones. Chair Thompson says: <em>'I call this meeting to order at 5:02 PM.'</em> The clerk writes something down.");
+    html += renderCallout("Most council chambers seat 7-11 members around a central table, with public seating behind. Your name plate is at your seat. Calling to order establishes the legal start of the meeting. Anything discussed before this moment isn't on the record.");
+    html += `<button onclick="s1Stage = 2; renderS1(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 2: QUIZ — Call to Order
+  else if (s1Stage === 2) {
+    questionData['s1q1'] = {
+      correct: 0,
+      options: [
+        { text: 'The chair officially started the meeting', feedback: "That's it. The meeting is now in session. The clerk records the exact time for the official minutes." },
+        { text: "Nothing important, it's just a formality", feedback: "It feels ceremonial, but calling to order establishes the legal start of the meeting. Anything discussed before this moment isn't on the record." },
+        { text: 'The chair took attendance', feedback: "That comes next. The call to order starts the meeting. The quorum check confirms enough members are present to conduct business." },
+      ],
+      onContinue: () => { s1Stage = 3; renderS1(); updateProgress(); }
+    };
+    html += renderQuestion('What just happened?', questionData['s1q1'].options, 's1q1');
+  }
+  // Page 3: TEACH — Quorum Check
+  else if (s1Stage === 3) {
+    html = renderNarrative("The clerk looks around the table and counts. <em>'We have six of seven members present. We have a quorum.'</em> Chair Thompson nods and moves forward.");
+    html += renderCallout("A quorum is the minimum number of members who must be present for the council to conduct official business. Your council has 7 members, so the quorum is 4. Without a quorum, the meeting can't proceed and no votes can be taken. If a member arrives late, the clerk notes the time in the minutes.");
+    html += `<button onclick="s1Stage = 4; renderS1(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 4: QUIZ — Quorum Check
+  else if (s1Stage === 4) {
+    questionData['s1q2'] = {
+      correct: 0,
+      options: [
+        { text: "The meeting continues, we already have a quorum", feedback: "Right. Six members are present and you only need four. The meeting proceeds normally. If Park arrives late, the clerk notes the time." },
+        { text: "We have to wait for her", feedback: "You'd need to wait only if you didn't have a quorum yet. Six members is already above the four required. Late arrivals are noted in the minutes but don't delay the meeting." },
+        { text: "Someone needs to call her", feedback: "Not required. Members are responsible for their own attendance. The clerk records who's present at roll call and notes late arrivals." },
+      ],
+      onContinue: () => { s1Stage = 5; renderS1(); updateProgress(); }
+    };
+    html += renderQuestion("Council Member Park texts that she's running 20 minutes late. What happens?", questionData['s1q2'].options, 's1q2');
+  }
+  // Page 5: TEACH — Old Business
+  else if (s1Stage === 5) {
+    html = renderNarrative("Chair Thompson says: <em>'Moving to old business. We have a tabled motion from last month regarding the stormwater drainage project on Oak Street.'</em> A staff member steps to the podium with a folder. A resident in the third row leans forward.");
+    html += renderCallout("Old business covers items from previous meetings that weren't resolved. 'Tabled' means the council voted to postpone a decision, usually because they needed more information. When a tabled item comes back, it picks up where it left off. Public comment during deliberation isn't automatic. The chair decides when and whether to open the floor to residents. Most councils have a designated public comment period.");
+    html += `<button onclick="s1Stage = 6; renderS1(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 6: QUIZ — Old Business
+  else if (s1Stage === 6) {
+    questionData['s1q3'] = {
+      correct: 0,
+      options: [
+        { text: "The chair has to open a public comment period first", feedback: "Public comment during deliberation isn't automatic. The chair decides when to open the floor to residents. Most councils have a designated public comment period earlier or later in the agenda." },
+        { text: "The resident can speak whenever they want", feedback: "Council meetings follow a structured process. Residents speak during designated public comment periods, not whenever they want. The chair controls the flow." },
+        { text: "Another council member has to invite them to speak", feedback: "Only the chair manages who speaks and when. Individual council members can request the chair to open public comment, but can't unilaterally give someone the floor." },
+      ],
+      onContinue: () => { s1Stage = 7; renderS1(); updateProgress(); }
+    };
+    html += renderQuestion("A resident in the audience stands up and wants to comment on the drainage project. What happens?", questionData['s1q3'].options, 's1q3');
+  }
+  // Page 7: TEACH — New Business
+  else if (s1Stage === 7) {
+    html = renderNarrative("Chair Thompson moves to new business. Council Member Davis clears his throat and says: <em>'I move that we approve the contract for the Main Street repaving project, not to exceed $2.1 million.'</em> The room gets a little quieter. Everyone looks around the table.");
+    html += renderCallout("New business is where new proposals come to the council for the first time. The process follows Robert's Rules: a member makes a motion (a formal proposal), another member seconds it (confirms it's worth discussing), the council discusses it, and then they vote. A motion needs a second before any discussion can begin. This confirms at least two members think the item deserves attention. Without a second, the motion dies and the council moves on.");
+    html += `<button onclick="s1Stage = 8; renderS1(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 8: QUIZ — New Business
+  else if (s1Stage === 8) {
+    questionData['s1q4'] = {
+      correct: 0,
+      options: [
+        { text: "Someone else needs to second the motion", feedback: "A motion needs a second before discussion begins. This confirms at least two members want to talk about it. Without a second, the motion dies." },
+        { text: "The council can start discussing immediately", feedback: "Not yet. The motion needs a second from another member before discussion. This is one of the most common Robert's Rules procedures." },
+        { text: "The chair needs to call for a vote", feedback: "Voting comes after discussion. The sequence is: motion, second, discussion, vote. Skipping to a vote would bypass the council's right to deliberate." },
+      ],
+      onContinue: () => { s1Stage = 9; renderS1(); updateProgress(); }
+    };
+    html += renderQuestion("What needs to happen before the council discusses this motion?", questionData['s1q4'].options, 's1q4');
+  }
+  // Page 9: TEACH — Adjournment
+  else if (s1Stage === 9) {
+    html = renderNarrative("After voting on the remaining items, the energy in the room has shifted. It's been about an hour and forty minutes. Chair Thompson says: <em>'Is there any other business to come before the council? Hearing none, the meeting is adjourned at 6:47 PM.'</em> People start gathering their things. A couple of residents come up to talk to council members.");
+    html += renderCallout("The average city council meeting runs 1-2 hours, though some run much longer when there are contentious items or heavy public comment. Adjournment formally closes the meeting. After adjournment, conversations happen but nothing is on the record. Some of the most useful relationship-building happens in those few minutes after the gavel.");
+    html += `<button onclick="s1Stage = 10; renderS1(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 10: COMPLETION
+  else if (s1Stage === 10) {
+    html = `<div class="bg-[#F0FDF4] rounded-2xl p-6 text-center mt-4">
+      <div class="checkmark-circle w-12 h-12 rounded-full bg-[#DCFCE7] flex items-center justify-center mx-auto mb-3">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <p class="font-semibold text-[#166534] text-lg mb-2">You just sat through a full council meeting.</p>
+      <p class="text-sm text-[#15803D] mb-4">Here's what you learned:</p>
+      <div class="text-left max-w-sm mx-auto space-y-2">
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Call to order starts the official record</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Quorum means enough members to do business</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Old business picks up unfinished items</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> New business follows motion, second, discuss, vote</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Adjournment closes the record</div>
+      </div>
+    </div>`;
+    html += `<button onclick="scenariosCompleted[1]=true; goToScreen(2);" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Back to scenarios &rarr;</button>`;
+  }
+
+  content.innerHTML = html;
+}
+
+// ==========================================
+// SCENARIO 2: Motions and Voting (paginated: 8 pages — 4 teach + 4 quiz)
+// ==========================================
+const s2StageNames = ['MOTION', 'MOTION', 'SECOND', 'SECOND', 'DISCUSSION', 'DISCUSSION', 'VOTE', 'VOTE'];
+
+function renderS2() {
+  const content = document.getElementById('s2Content');
+  const stageLabel = document.getElementById('s2StageLabel');
+  const totalPages = 8;
+  const isCompletion = s2Stage === 9;
+  const pageIndex = isCompletion ? totalPages : Math.min(s2Stage, totalPages);
+  stageLabel.textContent = isCompletion ? 'COMPLETE' : (s2StageNames[pageIndex - 1] || s2StageNames[0]);
+  renderStageDots('s2Dots', totalPages, pageIndex);
+
+  let html = '';
+
+  // Page 1: TEACH — Motion
+  if (s2Stage === 1) {
+    html = renderNarrative("Council Member Ortiz says: <em>'I move that we allocate $50,000 from the general fund reserve for emergency sidewalk repairs on Elm Avenue.'</em> The exact words matter. What she just said will be recorded word-for-word in the minutes.");
+    html += renderCallout("A motion is a formal proposal for the council to take action. The specific wording matters because it becomes the official record. Only one motion can be on the floor at a time. During the motion phase, the proposal belongs to the person who made it. It can't be modified yet. That comes during discussion, when any member can propose an amendment.");
+    html += `<button onclick="s2Stage = 2; renderS2(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 2: QUIZ — Motion
+  else if (s2Stage === 2) {
+    questionData['s2q1'] = {
+      correct: 0,
+      options: [
+        { text: "Not yet, wait for the discussion period", feedback: "Right. During the motion phase, you can't modify someone else's proposal. Once discussion opens, you can propose an amendment." },
+        { text: "Yes, suggest the change before anyone seconds it", feedback: "Modifying someone's motion before a second bypasses the process. Wait for discussion, then propose an amendment." },
+        { text: "No, you can only vote yes or no on the exact amount", feedback: "You can propose amendments during discussion. The council isn't locked into the original wording." },
+      ],
+      onContinue: () => { s2Stage = 3; renderS2(); updateProgress(); }
+    };
+    html += renderQuestion("You think the amount should be higher. Can you suggest a change right now?", questionData['s2q1'].options, 's2q1');
+  }
+  // Page 3: TEACH — Second
+  else if (s2Stage === 3) {
+    html = renderNarrative("Chair Thompson asks: <em>'Is there a second?'</em> Silence for a moment. You look around. CM Davis is reviewing his notes. CM Lee is looking at her phone. Nobody's saying anything. You're not sure if you should speak up.");
+    html += renderCallout("A second means 'I think this is worth discussing,' not 'I agree with this.' Many new members hesitate because they think seconding a motion means supporting it. It doesn't. It just moves the conversation forward. Any member can second, regardless of seniority. If nobody seconds, the motion dies without any discussion at all.");
+    html += `<button onclick="s2Stage = 4; renderS2(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 4: QUIZ — Second
+  else if (s2Stage === 4) {
+    questionData['s2q2'] = {
+      correct: 0,
+      options: [
+        { text: "Say 'I second the motion'", feedback: "That's all it takes. A second means you think the item deserves discussion, not that you agree with it. Many new members hesitate because they think seconding means supporting." },
+        { text: "Wait for someone more experienced", feedback: "You have full authority to second from day one. Seniority doesn't matter for procedural actions." },
+        { text: "Stay quiet, someone else will do it", feedback: "You can, but if no one seconds, the motion dies without discussion. If you think it's worth talking about, speak up." },
+      ],
+      onContinue: () => { s2Stage = 5; renderS2(); updateProgress(); }
+    };
+    html += renderQuestion("You think the sidewalk repairs are worth discussing. What do you do?", questionData['s2q2'].options, 's2q2');
+  }
+  // Page 5: TEACH — Discussion
+  else if (s2Stage === 5) {
+    html = renderNarrative("You said <em>'I second the motion.'</em> Chair Thompson says: <em>'Motion is seconded. Discussion is now open.'</em> CM Davis says: <em>'I have concerns about using reserves. Can staff tell us the current balance?'</em> The city manager responds: <em>'$340,000 in the general fund reserve.'</em> You have a question too, but you're not sure how to jump in.");
+    html += renderCallout("During discussion, any member can speak. The chair manages the order. You can ask questions of staff, propose amendments to the motion, or express concerns. The standard way to ask a factual question is to say 'Point of information' followed by your question. There are no bad questions. Staff is literally there to provide the council with information. Side conversations (whispering to the person next to you) aren't on the record and can look like backroom dealing. Ask publicly.");
+    html += `<button onclick="s2Stage = 6; renderS2(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 6: QUIZ — Discussion
+  else if (s2Stage === 6) {
+    questionData['s2q3'] = {
+      correct: 0,
+      options: [
+        { text: "Say 'Point of information' and ask your question", feedback: "'Point of information' is the standard way to ask a factual question during deliberation. There are no bad questions. Staff is there to provide information." },
+        { text: "Ask the person next to you quietly", feedback: "Side conversations aren't on the record and can appear like backroom dealing. Ask publicly so the answer is recorded and all members hear it." },
+        { text: "Save it for after the meeting", feedback: "Questions during deliberation inform the vote. If you wait, you and your colleagues vote without the information." },
+      ],
+      onContinue: () => { s2Stage = 7; renderS2(); updateProgress(); }
+    };
+    html += renderQuestion("You want to ask a question but you're not sure if it's a good one. What's the best approach?", questionData['s2q3'].options, 's2q3');
+  }
+  // Page 7: TEACH — Vote
+  else if (s2Stage === 7) {
+    html = renderNarrative("After 15 minutes of discussion, Chair Thompson says: <em>'Hearing no further discussion, we'll proceed to a vote. All in favor of allocating $50,000 for emergency sidewalk repairs on Elm Avenue, say aye.'</em> Four members say aye. <em>'All opposed?'</em> CM Davis says 'nay.' <em>'Any abstentions?'</em> CM Lee says nothing.");
+    html += renderCallout("Most council votes are voice votes: aye, nay, or silence. Silence during a vote is treated as an abstention. In most municipalities, abstentions effectively count with the majority. So if the vote is 4 aye, 1 nay, and 2 silent, the motion passes. For important or close votes, any member can request a roll call vote, where each member's vote is recorded individually by name. Every vote, voice or roll call, becomes part of the official minutes.");
+    html += `<button onclick="s2Stage = 8; renderS2(); updateProgress();" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+  // Page 8: QUIZ — Vote
+  else if (s2Stage === 8) {
+    questionData['s2q4'] = {
+      correct: 0,
+      options: [
+        { text: "An abstention, which effectively counts with the majority", feedback: "Silence during a vote is treated as an abstention. In most councils, abstentions effectively count with the majority. Lee's silence didn't change the outcome here." },
+        { text: "A no vote", feedback: "Silence isn't a no. It's an abstention. The distinction matters for the official record and for close votes." },
+        { text: "Nothing, she just wasn't paying attention", feedback: "Every member's response (or lack of one) during a vote is recorded. Lee's silence is noted as an abstention in the minutes." },
+      ],
+      onContinue: () => { s2Stage = 9; renderS2(); updateProgress(); }
+    };
+    html += renderQuestion("CM Lee didn't say aye or nay. What does that count as?", questionData['s2q4'].options, 's2q4');
+  }
+  // Page 9: COMPLETION
+  else if (s2Stage === 9) {
+    html = `<div class="bg-[#F0FDF4] rounded-2xl p-6 text-center">
+      <div class="checkmark-circle w-12 h-12 rounded-full bg-[#DCFCE7] flex items-center justify-center mx-auto mb-3">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <p class="font-semibold text-[#166534] text-lg mb-2">You just navigated the full motion cycle.</p>
+      <p class="text-sm text-[#15803D] mb-4">Here's the pattern you'll use in every meeting:</p>
+      <div class="text-left max-w-xs mx-auto space-y-2">
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><span class="w-6 h-6 rounded-full bg-[#DCFCE7] flex items-center justify-center text-xs font-semibold">1</span> Motion (someone proposes)</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><span class="w-6 h-6 rounded-full bg-[#DCFCE7] flex items-center justify-center text-xs font-semibold">2</span> Second (someone agrees to discuss)</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><span class="w-6 h-6 rounded-full bg-[#DCFCE7] flex items-center justify-center text-xs font-semibold">3</span> Discussion (everyone deliberates)</div>
+        <div class="flex items-center gap-2 text-sm text-[#166534]"><span class="w-6 h-6 rounded-full bg-[#DCFCE7] flex items-center justify-center text-xs font-semibold">4</span> Vote (aye, nay, or abstain)</div>
+      </div>
+    </div>`;
+    html += `<button onclick="scenariosCompleted[2]=true; goToScreen(2);" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Back to scenarios &rarr;</button>`;
+  }
+
+  content.innerHTML = html;
+}
+
+// ==========================================
+// SCENARIO 3: Reading an Agenda Packet (unchanged)
+// ==========================================
+const s3Stages = ['The Packet Arrives', 'Staff Reports', 'Consent Agenda'];
+
+function renderS3() {
+  const content = document.getElementById('s3Content');
+  const stageLabel = document.getElementById('s3StageLabel');
+  stageLabel.textContent = s3Stages[Math.min(Math.floor((s3Stage-1)/2), 2)];
+
+  // Highlight active packet section
+  ['packetSection1','packetSection2','packetSection3'].forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const activeIdx = Math.floor((s3Stage-1)/2);
+    if (i === activeIdx) {
+      el.className = 'flex items-center gap-2 px-3 py-2 rounded-lg bg-[#EFF6FF] border border-[#BFDBFE]';
+      el.querySelector('div').className = 'w-1.5 h-1.5 rounded-full bg-[#2563EB]';
+      el.querySelector('span').className = 'text-xs font-medium text-[#2563EB]';
+    } else {
+      el.className = 'flex items-center gap-2 px-3 py-2 rounded-lg bg-white';
+      el.querySelector('div').className = 'w-1.5 h-1.5 rounded-full bg-[#D1D8DF]';
+      el.querySelector('span').className = 'text-xs text-[#70757A]';
+    }
+  });
+
+  let html = '';
+
+  if (s3Stage === 1) {
+    stageLabel.textContent = 'The Packet Arrives';
+    html = renderNarrative("It's Wednesday evening. An email from the city clerk arrives with a 47-page PDF attached. Subject: <em>'Agenda Packet, Regular Session, March 28.'</em> Your meeting is Monday.");
+    html += renderCallout("Most councils publish agenda packets 3-5 days before the meeting. They contain the agenda, staff reports, proposed resolutions, supporting documents, and sometimes public comments received.");
+    questionData['s3q1'] = {
+      correct: 0,
+      options: [
+        { text: "The 2-page agenda at the front", feedback: "Start with the agenda itself, usually the first 2 pages. It lists every item the council will discuss, in order. This is your roadmap for the meeting." },
+        { text: "Read it front to back", feedback: "At 47 pages, reading everything equally is overwhelming. Start with the agenda to see what's on the table, then read the staff reports for items you'll vote on." },
+        { text: "Skip to the items that sound relevant to your district", feedback: "Tempting, but you vote on everything, not just your district's items. Start with the agenda to understand the full picture, then prioritize." },
+      ],
+      onContinue: () => { s3Stage = 2; renderS3(); updateProgress(); }
+    };
+    html += renderQuestion("Where do you start?", questionData['s3q1'].options, 's3q1');
+  }
+  else if (s3Stage === 2) {
+    stageLabel.textContent = 'Staff Reports';
+    html = renderNarrative("The agenda lists 12 items. Item 7 is a $1.2 million contract for a new water main. The staff report is 8 pages long with engineering diagrams.");
+    html += renderCallout("Staff reports are written by city departments to help the council make informed decisions. They typically include: background, options analyzed, staff recommendation, and fiscal impact.");
+    questionData['s3q2'] = {
+      correct: 0,
+      options: [
+        { text: "Email the relevant department head before the meeting with your questions", feedback: "This is exactly right. Staff expects questions from council members before meetings. Sending questions early gives them time to prepare clear answers." },
+        { text: "Ask during the meeting so everyone hears the answer", feedback: "You can, but pre-meeting questions are more efficient. Staff can prepare a thorough answer, and meeting time stays focused on deliberation rather than education." },
+        { text: "Vote based on the staff recommendation since they're the experts", feedback: "Staff recommendations are valuable input, but your job is to apply judgment on behalf of your constituents. Understanding what you're voting on is non-negotiable." },
+      ],
+      onContinue: () => { s3Stage = 3; renderS3(); updateProgress(); }
+    };
+    html += renderQuestion("You don't understand the engineering specs in the water main report. What do you do?", questionData['s3q2'].options, 's3q2');
+  }
+  else if (s3Stage === 3) {
+    stageLabel.textContent = 'Consent Agenda';
+    html = renderNarrative("The first 5 items are grouped under 'Consent Agenda': approving last month's minutes, routine contracts under $25,000, and a proclamation.");
+    html += renderCallout("A consent agenda bundles routine items into a single vote. Any member can pull an item off the consent agenda for individual discussion.");
+    questionData['s3q3'] = {
+      correct: 0,
+      options: [
+        { text: "Ask to pull it from consent for separate discussion", feedback: "Say 'I'd like to pull item 3 from the consent agenda.' It gets moved to regular business for individual discussion and vote. This is completely normal." },
+        { text: "Vote no on the entire consent agenda", feedback: "Voting no on consent rejects everything in the bundle, including the routine items you're fine with. Pulling the specific item is cleaner." },
+        { text: "Let it pass and ask about it later", feedback: "Once the consent agenda passes, those items are approved. If you have questions, pull the item before the vote." },
+      ],
+      onContinue: () => { s3Stage = 4; renderS3(); updateProgress(); }
+    };
+    html += renderQuestion("Item 3 on the consent agenda is a $24,000 contract you have questions about. What do you do?", questionData['s3q3'].options, 's3q3');
+  }
+  else if (s3Stage === 4) {
+    html = `<div class="bg-[#F0FDF4] rounded-2xl p-6 text-center">
+      <div class="checkmark-circle w-12 h-12 rounded-full bg-[#DCFCE7] flex items-center justify-center mx-auto mb-3">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#30A541" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <p class="font-semibold text-[#166534] mb-1">You know how to prep for a council meeting.</p>
+      <p class="text-sm text-[#15803D]">Agenda first, staff reports second, questions before the meeting.</p>
+    </div>`;
+    html += `<button onclick="scenariosCompleted[3]=true; goToScreen(2);" class="mt-4 bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-5 py-2.5 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">Continue &rarr;</button>`;
+  }
+
+  content.innerHTML = html;
+}
+
+// ==========================================
+// Sentiment Handler
+// ==========================================
+function handleSentiment(choice) {
+  if (choice === 'ready') {
+    goToScreen(8);
+  } else if (choice === 'getting-there') {
+    const screen6 = document.getElementById('screen6');
+    const container = screen6.querySelector('.max-w-lg');
+    container.innerHTML = `
+      <div class="text-center pt-8">
+        <div class="w-16 h-16 rounded-full bg-[#EFF6FF] flex items-center justify-center mx-auto mb-6">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="1.5"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+        </div>
+        <h1 class="text-2xl font-bold text-[#1E1F20] mb-3">That's completely normal.</h1>
+        <p class="text-[#70757A] mb-8">Most first-term officials feel this way. Your governance reference will help fill in the gaps, and you can always come back to review the scenarios.</p>
+        <button onclick="goToScreen(8)" class="bg-[#2563EB] hover:bg-[#0D3CB5] text-white font-medium text-sm px-6 py-3 rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2 min-h-[44px]">
+          See my governance reference &rarr;
+        </button>
+      </div>
+    `;
+  } else {
+    goToScreen(7);
+  }
+}
+
+// ==========================================
+// Flashcards
+// ==========================================
+const flashcards = [
+  { q: "What happens when the chair says 'I call this meeting to order'?", a: "The meeting has officially started. The clerk records the exact time. Anything discussed before this moment is not on the record." },
+  { q: "Council Member Park is running 20 minutes late. Do you wait?", a: "No. You already have a quorum (6 of 7 present, only need 4). Late arrivals are noted in the minutes but don't delay the meeting." },
+  { q: "A resident stands up and wants to comment during old business. Can they?", a: "Not automatically. The chair controls who speaks and when. Residents speak during designated public comment periods. The chair decides when to open the floor." },
+  { q: "What needs to happen before the council discusses a motion?", a: "Someone else needs to second the motion. A second confirms at least two members want to discuss it. Without a second, the motion dies." },
+  { q: "You think the dollar amount in a motion should be higher. Can you change it right now?", a: "Not during the motion phase. Wait for the discussion period, then propose an amendment. The council isn't locked into the original wording." },
+  { q: "What does seconding a motion mean?", a: "It means you think the item deserves discussion, not that you agree with it. You have full authority to second from day one. Seniority doesn't matter." },
+  { q: "You want to ask a question during discussion but aren't sure it's a good one. What do you do?", a: "Raise your hand or say 'Point of information' and ask. There are no bad questions. Staff is there to provide information. Ask publicly so the answer is on the record." },
+  { q: "A council member says nothing during a vote. What does that count as?", a: "An abstention, which effectively counts with the majority. Silence during a vote is recorded as an abstention in the minutes." },
+  { q: "You get a 47-page agenda packet. Where do you start?", a: "The 2-page agenda at the front. It lists every item the council will discuss, in order. This is your roadmap for the meeting." },
+  { q: "You don't understand the engineering specs in a staff report. What's the best approach?", a: "Email the relevant department head before the meeting with your questions. Staff expects questions from council members. Sending early gives them time to prepare." },
+  { q: "Item 3 on the consent agenda is a $24,000 contract you have questions about. What do you do?", a: "Ask to pull it from the consent agenda for separate discussion. Say: 'I'd like to pull item 3 from the consent agenda.' It gets moved to regular business." },
+];
+
+let currentFlashcard = 0;
+let flashcardFlipped = false;
+
+function initFlashcards() {
+  currentFlashcard = 0;
+  flashcardFlipped = false;
+  renderFlashcard();
+}
+
+function renderFlashcard() {
+  const inner = document.getElementById('flashcardInner');
+  inner.classList.remove('flipped');
+  flashcardFlipped = false;
+
+  document.getElementById('flashcardQuestion').textContent = flashcards[currentFlashcard].q;
+  document.getElementById('flashcardAnswer').textContent = flashcards[currentFlashcard].a;
+  document.getElementById('flashcardCount').textContent = `Card ${currentFlashcard + 1} of ${flashcards.length}`;
+
+  // Update prev/next visibility
+  document.getElementById('flashcardPrev').style.visibility = currentFlashcard === 0 ? 'hidden' : 'visible';
+
+  const nextBtn = document.getElementById('flashcardNext');
+  if (currentFlashcard === flashcards.length - 1) {
+    nextBtn.innerHTML = 'Done <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>';
+    nextBtn.onclick = () => goToScreen(9);
+  } else {
+    nextBtn.innerHTML = 'Next <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
+    nextBtn.onclick = nextFlashcard;
+  }
+
+  // Render dots (compact)
+  const dotsContainer = document.getElementById('flashcardDots');
+  let dotsHtml = '';
+  for (let i = 0; i < flashcards.length; i++) {
+    const active = i === currentFlashcard;
+    dotsHtml += `<div class="w-1.5 h-1.5 rounded-full ${active ? 'bg-[#2563EB]' : 'bg-[#D1D8DF]'}"></div>`;
+  }
+  dotsContainer.innerHTML = dotsHtml;
+}
+
+function flipFlashcard() {
+  const inner = document.getElementById('flashcardInner');
+  flashcardFlipped = !flashcardFlipped;
+  if (flashcardFlipped) {
+    inner.classList.add('flipped');
+  } else {
+    inner.classList.remove('flipped');
+  }
+}
+
+function nextFlashcard() {
+  if (currentFlashcard < flashcards.length - 1) {
+    currentFlashcard++;
+    renderFlashcard();
+  }
+}
+
+function prevFlashcard() {
+  if (currentFlashcard > 0) {
+    currentFlashcard--;
+    renderFlashcard();
+  }
+}
+
+// ==========================================
+// Collapsible Sections
+// ==========================================
+function toggleSection(id) {
+  const content = document.getElementById(id);
+  const arrow = document.getElementById(id + 'Arrow');
+  if (!content) return;
+
+  const isOpen = content.classList.contains('open');
+  content.classList.toggle('open');
+  if (arrow) arrow.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
+
+  const btn = content.previousElementSibling;
+  if (btn) btn.setAttribute('aria-expanded', !isOpen);
+}
+
+// ==========================================
+// Sidebar (mobile)
+// ==========================================
+function openSidebar() {
+  document.getElementById('sidebar').classList.remove('closed');
+  document.getElementById('sidebarOverlay').classList.remove('hidden');
+}
+
+function closeSidebar() {
+  document.getElementById('sidebar').classList.add('closed');
+  document.getElementById('sidebarOverlay').classList.add('hidden');
+}
+
+document.getElementById('hamburgerBtn').addEventListener('click', openSidebar);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeSidebar();
+  // Flashcard keyboard controls
+  if (currentScreen === 10) {
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipFlashcard(); }
+    if (e.key === 'ArrowRight') nextFlashcard();
+    if (e.key === 'ArrowLeft') prevFlashcard();
+  }
+});
+
+function handleResize() {
+  if (window.innerWidth >= 1024) {
+    document.getElementById('sidebar').classList.remove('closed');
+    document.getElementById('sidebarOverlay').classList.add('hidden');
+  } else {
+    document.getElementById('sidebar').classList.add('closed');
+  }
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+
+// Initialize
+updateProgress();
+updateSidebarNav();
+updateDashboard();
+</script>
+
+</body>
+</html>
